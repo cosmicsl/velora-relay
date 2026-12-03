@@ -96,6 +96,7 @@ wss.on("connection", (ws) => {
   let lastAuth = 0;
   let lastCode = 0;
   let lastSay = 0;
+  let lastSummon = 0;
   let budget = 20;
   let audio = 80;
   ws.alive = true;
@@ -192,7 +193,7 @@ wss.on("connection", (ws) => {
 
     if (m.t === "list") {
       const list = [];
-      for (const [k, u] of users) if (k !== id) list.push({ id: k, name: u.name, admin: !!u.admin, room: u.room || "" });
+      for (const [k, u] of users) if (k !== id) list.push({ id: k, name: u.name, admin: !!u.admin, room: admin ? u.room || "" : "" });
       send(ws, { t: "users", users: list.slice(0, 50) });
       return;
     }
@@ -206,6 +207,21 @@ wss.on("connection", (ws) => {
       const count = Math.max(0, Math.min(10, parseInt(m.count, 10) || 0));
       const msg = JSON.stringify({ t: "announce", text, count, name: users.get(id).name });
       for (const [, u] of users) if (u.ws.readyState === u.ws.OPEN) u.ws.send(msg);
+      return;
+    }
+
+    if (m.t === "summon") {
+      const now = Date.now();
+      const one = typeof m.to === "string";
+      if (!admin || now - lastSummon < (one ? 1000 : 3000)) return;
+      if (typeof m.room !== "string" || !/^[ -~]{1,10}$/.test(m.room)) return;
+      lastSummon = now;
+      const msg = JSON.stringify({ t: "summon", room: m.room, name: users.get(id).name });
+      for (const [k, u] of users) {
+        if (k === id || u.admin || u.ws.readyState !== u.ws.OPEN) continue;
+        if (one && k !== m.to) continue;
+        u.ws.send(msg);
+      }
       return;
     }
 
