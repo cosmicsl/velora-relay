@@ -95,6 +95,7 @@ wss.on("connection", (ws) => {
   let admin = false;
   let lastAuth = 0;
   let lastCode = 0;
+  let lastSay = 0;
   let budget = 20;
   let audio = 80;
   ws.alive = true;
@@ -192,6 +193,18 @@ wss.on("connection", (ws) => {
       const list = [];
       for (const [k, u] of users) if (k !== id) list.push({ id: k, name: u.name, admin: !!u.admin });
       send(ws, { t: "users", users: list.slice(0, 50) });
+      return;
+    }
+
+    if (m.t === "announce") {
+      const now = Date.now();
+      if (!admin || now - lastSay < 5000 || typeof m.text !== "string") return;
+      const text = m.text.replace(/[<>\p{C}]/gu, "").trim().slice(0, 60);
+      if (!text) return;
+      lastSay = now;
+      const count = Math.max(0, Math.min(10, parseInt(m.count, 10) || 0));
+      const msg = JSON.stringify({ t: "announce", text, count, name: users.get(id).name });
+      for (const [, u] of users) if (u.ws.readyState === u.ws.OPEN) u.ws.send(msg);
       return;
     }
 
