@@ -181,7 +181,8 @@ wss.on("connection", (ws) => {
       }
       id = m.id;
       const name = String(m.name ?? "").replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 16) || "Player";
-      users.set(id, { ws, name, admin });
+      const room = String(m.room ?? "").replace(/[^ -~]/g, "").slice(0, 10);
+      users.set(id, { ws, name, admin, room });
       send(ws, { t: "admins", ids: adminIds() });
       shareAdmins();
       return;
@@ -191,7 +192,7 @@ wss.on("connection", (ws) => {
 
     if (m.t === "list") {
       const list = [];
-      for (const [k, u] of users) if (k !== id) list.push({ id: k, name: u.name, admin: !!u.admin });
+      for (const [k, u] of users) if (k !== id) list.push({ id: k, name: u.name, admin: !!u.admin, room: u.room || "" });
       send(ws, { t: "users", users: list.slice(0, 50) });
       return;
     }
